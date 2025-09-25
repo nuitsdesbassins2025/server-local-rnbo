@@ -16,24 +16,24 @@ export function rnboEvent(type, payload) {
     console.log("MessageEvent :", type, payload);
 }
 
-export function playNote(midiChannel, pitch) {
+export function NoteOn(midiChannel, note, velocity) {
     // Format a MIDI message payload, this constructs a MIDI note-on event
-    let noteOnMessage = [
+    const noteOnMessage = [
         144 + midiChannel, // Code for a note on: 10010000 & MIDI channel (0-15)
-        pitch, // MIDI Note
-        100 // MIDI Velocity
+        note, // MIDI Note
+        velocity // MIDI Velocity
     ];
 
     let midiPort = 0;
 
     // When scheduling an event, use the current audio context time
     // multiplied by 1000 (converting seconds to milliseconds)
-    let noteOnEvent = new MIDIEvent(audioContext.currentTime * 1000, midiPort, noteOnMessage);
+    let event = new MIDIEvent(audioContext.currentTime * 1000, midiPort, noteOnMessage);
 
-    device.scheduleEvent(noteOnEvent);
+    device.scheduleEvent(event);
 }
 
-export function stopNote(midiChannel, pitch) {
+export function NoteOff(midiChannel, pitch) {
     // Format a MIDI message payload
     let noteOffMessage = [
         128 + midiChannel, // Code for a note off: 10000000 & MIDI channel (0-15)
@@ -47,16 +47,39 @@ export function stopNote(midiChannel, pitch) {
     device.scheduleEvent(noteOffEvent);
 }
 
+// Fonction utilitaire pour clamp + normaliser
+function normalizeCC(value) {
+
+    // Si c'est entre 0.0 et 1.0 → on mappe à 0–127
+    if (value >= 0.0 && value <= 100.0) {
+        return Math.round(value * 127);
+    }
+
+    // Sinon → clamp
+    return Math.max(0, Math.min(127, Math.round(value)));
+}
+
+// Envoi générique d’un CC
 export function CC(midiChannel, controller, controller_value) {
-    // Format a MIDI message payload
-    let ccMessage = [
-        176 + midiChannel, //Code for a CC Message
-        controller, // 12 or 13 for parameter value, 12 for x, 13 for y
-        controller_value
+    const chan = Math.max(0, Math.min(15, midiChannel));
+    const ctrl = Math.max(0, Math.min(127, controller));
+    const value = normalizeCC(controller_value);
+
+    const ccMessage = [
+        0xB0 + chan, // status byte
+        ctrl,
+        value
     ];
 
-    let midiPort = 0;
-    let ccEvent = new MIDIEvent(audioContext.currentTime * 1000, midiPort, ccMessage);
+    const midiPort = 0;
+    const timestamp = audioContext.currentTime * 1000;
 
+    const ccEvent = new MIDIEvent(timestamp, midiPort, ccMessage);
     device.scheduleEvent(ccEvent);
+}
+
+// Helper XY → envoie X sur CC 12 et Y sur CC 13
+export function CCXY(midiChannel, x, y) {
+    CC(midiChannel, 12, x);
+    CC(midiChannel, 13, y);
 }

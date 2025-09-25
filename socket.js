@@ -1,6 +1,6 @@
 import { io } from "socket.io-client";
 import { assignClientNumber } from "./db.js";
-import { socketToRNBO } from "./rnbo.js";
+import { rnboEvent } from "./rnbo.js";
 //import { TimeNow } from "@rnbo/js";
 
 export function initSocket() {
@@ -38,7 +38,7 @@ export function initSocket() {
         eraser: 4
     };
 
-    socket.on("client_action_trigger", (data) => {
+    ocket.on("client_action_trigger", (data) => {
         const { client_id, action, datas } = data;
         const clientNumber = assignClientNumber(client_id);
 
@@ -49,22 +49,41 @@ export function initSocket() {
         const colorCode = colorMap[colorHex] || 0;
         const toolCode = toolToInt(toolName);
 
-        // coords
-        let x = datas.x;
-        let y = datas.y;
+        // coords normalisés (0–127)
+        let x = datas.x ?? 0;
+        let y = datas.y ?? 0;
 
-        // si c'est un touch_end → on envoie (0,0)
-        if (action === "touch_end") {
-            x = 0;
-            y = 0;
+        // --- Gestion MIDI ---
+        const midiChannel = clientNumber % 16; // canaux MIDI 0–15
+        const noteNumber = 60 + clientNumber;  // C3 + clientNumber
+        const velocity = 100;                  // vélocité fixe (peut être autre chose)
+
+        if (action === "touch_start") {
+            // 🎵 NOTE ON
+            NoteOn(midiChannel, noteNumber, velocity);
         }
 
+        if (action === "drawing") {
+            // 🎛️ CC XY (coords trait)
+            CCXY(midiChannel, x, y);
+        }
+
+        if (action === "touch_end") {
+            // 🎵 NOTE OFF
+            NoteOff(midiChannel, noteNumber, 0);
+
+            // Réinitialise CC à 0
+            CCXY(midiChannel, 0, 0);
+        }
+
+        // --- Pour debug / RNBO inport si besoin ---
         const payload = [1, clientNumber, colorCode, toolCode, x, y];
         console.log(`🎨 Payload joueur ${clientNumber} :`, payload);
 
         const inportName = "dessin_touch";
-        socketToRNBO(inportName, payload);
+        rnboEvent(inportName, payload);
     });
+
 
     // --- Dodgeball Game ---
     socket.on("godot_event_transfer", (data) => {
@@ -74,7 +93,7 @@ export function initSocket() {
 
             case "lost_control_endgame": {
                 console.log("ENDGAME");
-                socketToRNBO("endgame", 1);
+                rnboEvent("endgame", 1);
                 break;
             }
             case "but": {
@@ -84,14 +103,14 @@ export function initSocket() {
                 const payload = [1, but_position, but_score];
                 console.log("⚽ But payload :", payload);
 
-                socketToRNBO("goal", payload);
+                rnboEvent("goal", payload);
                 break;
             }
 
             case "black_grow": {
                 const payload = [1, event_datas.objects_absorbed];
                 console.log("BLACK HOLE GROW +1")
-                socketToRNBO("blackgrow", 1);
+                rnboEvent("blackgrow", 1);
                 break;
             }
 
@@ -104,7 +123,7 @@ export function initSocket() {
                 console.log("💥 Collision balle payload :", event_datas);
 
                 // Envoie les infos utiles à RNBO
-                socketToRNBO("ball", 1, ...coords, velocity1, impact_force);
+                rnboEvent("ball", 1, ...coords, velocity1, impact_force);
 
                 break;
             }
@@ -119,19 +138,19 @@ export function initSocket() {
 
                 if (["wall", "back_wall"].includes(collidedWith)) {
                     console.log("➡️ Collision avec mur :", [1, ...coords, velocity]);
-                    socketToRNBO("wall", [1, ...coords, velocity]);
+                    rnboEvent("wall", [1, ...coords, velocity]);
 
                 } else if (collidedWith === "poteaux") {
                     console.log("➡️ Collision avec poteaux");
-                    socketToRNBO("poteaux", [1, ...coords, velocity]);
+                    rnboEvent("poteaux", [1, ...coords, velocity]);
 
                 } else if (/^\d{4}$/.test(collidedWith)) {
                     console.log("➡️ Collision avec joueur/ID :", [1, ...coords, velocity, Number(collidedWith)]);
-                    socketToRNBO("joueur", [1, ...coords, velocity, Number(collidedWith)]);
+                    rnboEvent("joueur", [1, ...coords, velocity, Number(collidedWith)]);
 
                 } else if (collidedWith === "shield") {
                     console.log("➡️ Collision avec bouclier :", [1, ...coords, velocity]);
-                    socketToRNBO("shield", [1, ...coords, velocity]);
+                    rnboEvent("shield", [1, ...coords, velocity]);
 
                 } else {
                     console.warn("⚠️ Type de collision inconnu :", collidedWith);
