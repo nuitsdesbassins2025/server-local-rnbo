@@ -78,8 +78,8 @@ export function CC(midiChannel, controller, controller_value) {
     device.scheduleEvent(ccEvent);
 }
 
-// Helper XY → envoie X sur CC 12 et Y sur CC 13
+// Helper XY → envoie X sur CC 14 et Y sur CC 15
 export function CCXY(midiChannel, x, y) {
-    CC(midiChannel, 12, x);
-    CC(midiChannel, 13, y);
+    CC(midiChannel, 14, x);
+    CC(midiChannel, 15, y);
 }
