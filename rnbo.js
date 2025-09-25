@@ -33,12 +33,12 @@ export function NoteOn(midiChannel, note, velocity) {
     device.scheduleEvent(event);
 }
 
-export function NoteOff(midiChannel, pitch) {
+export function NoteOff(midiChannel, note, velocity) {
     // Format a MIDI message payload
     let noteOffMessage = [
         128 + midiChannel, // Code for a note off: 10000000 & MIDI channel (0-15)
-        pitch, // MIDI Note ==> C4 ??
-        100 // MIDI Velocity
+        note, // MIDI Note ==> C4 ??
+        velocity // MIDI Velocity
     ];
 
     let midiPort = 0;
